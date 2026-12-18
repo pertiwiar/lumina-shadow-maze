@@ -4,6 +4,9 @@ Game edukasi untuk praktikum **Kecerdasan Buatan**. Dua mode, satu tujuan: *meli
 
 > Dibuat oleh: **Pertiwi Susliani Arnoldus** ([@pertiwiar](https://github.com/pertiwiar)) — **[NIM]** — **[Kelas / Prodi]**
 
+## 🎮 Main sekarang
+**👉 https://pertiwiar.github.io/ai-arena-snake-maze/**
+
 ## Cara menjalankan
 Tidak perlu install apa pun (HTML + CSS + JavaScript murni).
 
