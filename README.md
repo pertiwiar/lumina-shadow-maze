@@ -23,26 +23,40 @@ Atau jalankan lokal: buka `index.html` di browser.
 - 🔦 Pandanganmu terbatas lampu senter; kristal dan mata pemburu terlihat samar dari jauh.
 - 🏆 Rekor tersimpan di browser (`localStorage`).
 
-## Kecerdasan Buatan di balik layar
-Semua AI berjalan **tanpa tulisan di dalam game**, tapi inilah yang bekerja:
+## Kecerdasan Buatan (Tugas Besar Praktikum KB)
+Semua modul ditulis sendiri dalam JavaScript, tanpa library, dan bekerja dalam satu sistem.
 
-| Materi | Dipakai untuk | Lokasi kode |
-|--------|---------------|-------------|
-| **A\* (A-Star)** | Pemburu mencari jalur tercepat ke pemain (heuristik jarak Manhattan). Tipe *chaser* mengejar langsung, tipe *ambusher* mencegat beberapa petak di depan arah gerakmu | `search()` di `js/algorithms.js`, `hunterChoose()` di `js/game.js` |
-| **Fuzzy Logic** (Sugeno) | Mengatur kecepatan pemburu dari 2 input: jarak ke pemain (dekat / sedang / jauh) dan sisa kristal (sedikit / banyak). Makin jauh → pemburu menyusul; makin sedikit kristal tersisa → pemburu makin ganas | `hunterSpeed()` di `js/game.js`, `trap()` di `js/algorithms.js` |
-| **DFS** | Membuat labirin acak (recursive backtracker), lalu beberapa dinding dibuka agar ada jalur memutar | `genMaze()` di `js/game.js` |
-| **BFS** | Menghitung jarak dari titik awal untuk menaruh portal di tempat terjauh, kristal, dan pemburu | `distMap()` di `js/game.js` |
+| Modul | Dipakai untuk | Lokasi kode |
+|-------|---------------|-------------|
+| **BFS / DFS / A\*** | Pencarian jalur berbobot (grid 4 arah, biaya medan 1/2/3), melaporkan jalur, langkah, biaya, simpul diperiksa, waktu. A\* memakai h = Manhattan × biaya minimum (admissible). Pemburu mengejar dengan A\*; DFS juga membangun labirin; BFS menempatkan portal | `search()` di `js/algorithms.js` |
+| **Fuzzy Mamdani** (2 masukan × 3 himpunan, 9 aturan) | (1) kecepatan pemburu = f(jarak ke pemain, kristal tersisa); (2) prioritas kristal = f(jarak ke pemburu, energi lari) | `makeFuzzy()`, `HUNTER_FUZZY`, `PLANNER_FUZZY` |
 
-Aturan fuzzy:
-- `IF jarak DEKAT THEN kecepatan 0.82` · `IF jarak SEDANG THEN 0.70` · `IF jarak JAUH THEN 0.96`
-- `IF kristal tersisa SEDIKIT THEN 1.00` · `IF kristal tersisa BANYAK THEN 0.72`
-- Defuzzifikasi: rata-rata terbobot (metode Sugeno).
+**Alur:** fuzzy memberi prioritas tiap kristal → A\* menghitung matriks biaya → urutan kunjungan dipilih dengan skor = biaya ÷ (0,05 + prioritas)³ → jalur A\* disambung. Di game ini dipakai oleh **Pemandu AI**.
+
+### Fitur tambahan di game
+- Medan berbiaya: **kabut** (ungu, biaya 2) dan **lumpur** (oranye, biaya 3) memperlambat pemain dan pemburu.
+- Tombol **G** = Pemandu AI: agen mengumpulkan kristal sesuai urutan dari prioritas fuzzy (angka di kristal = urutan), menghindari pemburu.
+- Tombol **L** = **Lab AI**: pilih algoritma, geser masukan fuzzy, jalankan seluruh eksperimen Bagian V (tabel + grafik), bandingkan dua kondisi fuzzy, balapan algoritma, dan edit peta lewat konfigurasi.
+
+### Mengubah peta tanpa membongkar kode
+Edit `js/config.js` (atau tab **Konfigurasi** di Lab AI): peta ASCII 25×17 (`#` dinding, `.` normal, `~` kabut, `%` lumpur, `S` awal, `X` portal, `1`–`8` kristal, `H` pemburu), tingkat biaya, pasangan titik uji, dan dua kondisi fuzzy.
+
+## Eksperimen & laporan
+- `results/lab_hasil.json` — data mentah semua eksperimen (dibuat dari `LAB.runAll()`); `results/fig_*.png` — grafik laporan.
+- Menjalankan ulang tanpa Node: `google-chrome --headless=new --allow-file-access-from-files --dump-dom file://$PWD/tools/headless.html`, lalu `python3 tools/buat_grafik.py results` dan `python3 tools/buat_laporan.py <logo.png> <folder>` (butuh `python-docx`, `matplotlib`, LibreOffice).
+- `tools/gen_map.js` membuat peta lab; `tools/gjs_load.js` + `tools/uji_*.js` menguji algoritma di `gjs` (tanpa Node).
 
 ## Struktur proyek
 ```
 ├── index.html
 ├── css/style.css
-└── js/
-    ├── algorithms.js   # A*, BFS, DFS, flood fill, fungsi keanggotaan fuzzy (tanpa DOM)
-    └── game.js         # game LUMINA: labirin, pemain, pemburu, render, suara
+├── js/
+│   ├── config.js       # peta & parameter Lab (bisa diubah tanpa menyentuh kode)
+│   ├── algorithms.js   # BFS, DFS, A*, fuzzy Mamdani, perencana urutan kristal (tanpa DOM)
+│   ├── game.js         # game LUMINA, medan berbiaya, pemburu, Pemandu AI
+│   ├── lab.js          # panel Lab AI: eksperimen, animasi, grafik, editor konfigurasi
+├── tools/ results/
 ```
+
+## Tautan & sumber
+- Sumber kode dan bantuan AI (Claude, Anthropic) dicantumkan di Lampiran laporan. Pustaka: Russell & Norvig (AIMA 4e), Hart–Nilsson–Raphael (1968), Mamdani & Assilian (1975), Goldberg (1989), Davis (1985).

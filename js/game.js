@@ -16,7 +16,8 @@ const dctx = dark.getContext('2d');
 const wallLayer = document.createElement('canvas'); wallLayer.width = VW * 2; wallLayer.height = VH * 2;
 
 const HUES = [190, 265, 330, 150, 25, 210];
-const PLAYER_SPEED = 4.6, SPRINT_MULT = 1.65, LIGHT_R = CS * 5.4;
+const GCFG = LUMINA_CONFIG.game, COSTS = LUMINA_CONFIG.biaya;
+const PLAYER_SPEED = GCFG.kecepatanPemain, SPRINT_MULT = 1.65, LIGHT_R = CS * 5.4;
 
 /* --------------------------------- suara -------------------------------- */
 let actx = null, muted = false;
@@ -44,10 +45,11 @@ const sfx = {
 /* --------------------------------- state -------------------------------- */
 let state = 'menu';            // menu | intro | play | paused | over
 let level = 1, score = 0, lives = 3, best = 0, time = 0, introT = 0, shake = 0;
-let walls, wallHue = 190, shards = [], pulses = [], hunters = [], exit, player, spawn;
+let walls, terr, wallHue = 190, shards = [], pulses = [], hunters = [], exit, player, spawn;
 let energy = 100, exhausted = false, combo = 1, lastCollect = -9, totalShards = 0, exitOpen = false;
 let particles = [], floaters = [], rings = [], trail = [];
 const keys = { sprint: false };
+let auto = false, autoPath = [], autoI = 0, autoOrder = [], autoT = 0, labOpen = false;
 try { best = +localStorage.getItem('lumina-best') || 0; } catch (e) { /* abaikan */ }
 
 const isFree = (x, y) => x >= 0 && y >= 0 && x < GW && y < GH && !walls[y * GW + x];
@@ -78,6 +80,24 @@ function genMaze() {
   return w;
 }
 
+/** Medan berbiaya: kabut (biaya 2) dan lumpur bayangan (biaya 3) memperlambat siapa pun yang melewatinya. */
+function genTerrain(w) {
+  const t = new Uint8Array(GW * GH).fill(COSTS.normal);
+  const blob = (cost, n) => {
+    let x = 1 + rnd(GW - 2), y = 1 + rnd(GH - 2);
+    for (let k = 0, put = 0; k < 80 && put < n; k++) {
+      const i = y * GW + x;
+      if (!w[i] && t[i] === COSTS.normal && !(x < 4 && y < 4)) { t[i] = cost; put++; }
+      const [dx, dy] = DIRS[rnd(4)], nx = x + dx, ny = y + dy;
+      if (nx > 0 && ny > 0 && nx < GW - 1 && ny < GH - 1) { x = nx; y = ny; }
+    }
+  };
+  for (let i = 0; i < 5 + level; i++) blob(COSTS.kabut, 8);
+  for (let i = 0; i < 2 + (level >> 1); i++) blob(COSTS.lumpur, 5);
+  return t;
+}
+const costAt = (x, y) => (isFree(x, y) ? terr[y * GW + x] : Infinity);
+
 function distMap(sx, sy) {
   const d = new Int16Array(GW * GH).fill(-1), q = [[sx, sy]]; d[sy * GW + sx] = 0;
   for (let i = 0; i < q.length; i++) {
@@ -97,6 +117,13 @@ function renderWalls() {
   for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
     if (walls[y * GW + x]) continue;
     c.fillStyle = (x + y) & 1 ? 'rgba(140,160,255,.035)' : 'rgba(140,160,255,.015)'; c.fillRect(x * CS, y * CS, CS, CS);
+    const tc = terr[y * GW + x];
+    if (tc > COSTS.normal) {
+      const mud = tc >= COSTS.lumpur;
+      c.fillStyle = mud ? 'rgba(255,160,60,.22)' : 'rgba(150,120,255,.17)'; c.fillRect(x * CS, y * CS, CS, CS);
+      c.fillStyle = mud ? 'rgba(255,190,100,.35)' : 'rgba(200,180,255,.28)';
+      for (let k = 0; k < (mud ? 6 : 4); k++) { c.beginPath(); c.arc(x * CS + 6 + ((k * 13 + x * 7 + y * 5) % (CS - 12)), y * CS + 6 + ((k * 17 + x * 3 + y * 11) % (CS - 12)), mud ? 2.2 : 3.2, 0, 7); c.fill(); }
+    }
   }
   for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
     if (!walls[y * GW + x]) continue;
@@ -110,7 +137,7 @@ function renderWalls() {
 
 /* -------------------------------- level --------------------------------- */
 function startLevel() {
-  walls = genMaze(); wallHue = HUES[(level - 1) % HUES.length]; renderWalls();
+  walls = genMaze(); terr = genTerrain(walls); wallHue = HUES[(level - 1) % HUES.length]; renderWalls();
   const dm = distMap(1, 1);
   let far = 0, farI = 0, cells = [];
   for (let i = 0; i < dm.length; i++) if (dm[i] >= 0) { cells.push(i); if (dm[i] > far) { far = dm[i]; farI = i; } }
@@ -132,19 +159,14 @@ function startLevel() {
   player = mk(1, 1); Object.assign(player, { want: [0, 0], invuln: 0 });
   spawn = { x: 1, y: 1 };
   exitOpen = false; energy = 100; exhausted = false; combo = 1; time = 0; trail = []; particles = []; floaters = []; rings = [];
+  autoPath = []; autoI = 0; autoOrder = [];
   state = 'intro'; introT = 1.7;
   banner(`LEVEL ${level}`, hunters.length > 1 ? `${hunters.length} pemburu mengintai…` : 'Kumpulkan semua kristal');
 }
 
 /* ------------------------------ AI pemburu ------------------------------- */
-/** Fuzzy (Sugeno): jarak ke pemain + sisa kristal -> pengali kecepatan pemburu. */
-function hunterSpeed(dist, remain) {
-  const near = trap(dist, -1, 0, 4, 8), mid = trap(dist, 4, 8, 10, 15), farD = trap(dist, 10, 15, 99, 100);
-  const few = trap(remain, -1, 0, .2, .5), many = trap(remain, .3, .7, 1, 2);
-  const rules = [[near, .82], [mid, .7], [farD, .96], [few, 1.0], [many, .72]];
-  let n = 0, d = 0; for (const [s, o] of rules) { n += s * o; d += s; }
-  return d ? n / d : .8;
-}
+/** Fuzzy Mamdani 3x3 (9 aturan): jarak ke pemain x kristal tersisa -> pengali kecepatan pemburu (lihat algorithms.js). */
+function hunterSpeed(dist, remain) { return hunterMult(HUNTER_FUZZY.infer(dist, remain)); }
 
 function hunterChoose(h) {
   if (h.stun > 0) return null;
@@ -155,7 +177,7 @@ function hunterChoose(h) {
       if (isFree(ax, ay)) { target = { x: ax, y: ay }; break; }
     }
   }
-  const r = search('astar', { x: h.x, y: h.y }, target, GW, GH, (x, y) => !isFree(x, y));
+  const r = search('astar', { x: h.x, y: h.y }, target, GW, GH, costAt);
   if (!r.found || r.path.length < 2) return null;
   const remain = shards.length / totalShards;
   h.mult = hunterSpeed(Math.abs(h.x - pp.x) + Math.abs(h.y - pp.y), remain);
@@ -163,6 +185,7 @@ function hunterChoose(h) {
 }
 
 function playerChoose(e) {
+  if (auto) return autoChoose(e);
   const w = e.want;
   if ((w[0] || w[1]) && isFree(e.x + w[0], e.y + w[1])) { e.dir = w; return w; }
   if ((e.dir[0] || e.dir[1]) && isFree(e.x + e.dir[0], e.y + e.dir[1])) return e.dir;
@@ -173,26 +196,66 @@ function moveEntity(e, dt, speed, chooser) {
   let rem = dt * speed, guard = 0;
   while (rem > 0 && guard++ < 8) {
     if (e.moving) {
-      const need = 1 - e.p;
+      const f = e.f || 1, need = (1 - e.p) / f;      // medan berbiaya c -> kecepatan 1/c
       if (rem >= need) { rem -= need; e.x = e.tx; e.y = e.ty; e.p = 0; e.moving = false; }
-      else { e.p += rem; rem = 0; }
+      else { e.p += rem * f; rem = 0; }
     }
     if (!e.moving && rem > 0) {
       const d = chooser(e);
       if (!d) break;
-      e.tx = e.x + d[0]; e.ty = e.y + d[1]; e.moving = true; e.p = 0; e.dir = d;
+      e.tx = e.x + d[0]; e.ty = e.y + d[1]; e.moving = true; e.p = 0; e.dir = d; e.f = 1 / terr[e.ty * GW + e.tx];
     }
   }
 }
+
+/* --------------------- PEMANDU AI (autopilot kristal) --------------------- */
+/** A* membuat matriks biaya -> fuzzy memberi prioritas tiap kristal -> urutan kunjungan dipilih dari biaya A* + prioritas -> jalur A* disambung. */
+/** Biaya jalur Pemandu: biaya medan + penalti dekat pemburu aktif (hanya menambah, jadi h Manhattan tetap admissible). */
+function autoCost(x, y) {
+  const c = costAt(x, y); if (!isFinite(c)) return c;
+  let pen = 0;
+  for (const h of hunters) if (h.stun <= 0) { const hc = cellOf(h), d = Math.abs(hc.x - x) + Math.abs(hc.y - y); if (d <= 3) pen = Math.max(pen, (4 - d) * 4); }
+  return c + pen;
+}
+const hunterNear = () => Math.min(99, ...hunters.filter((h) => h.stun <= 0).map((h) => { const hc = cellOf(h), pc = cellOf(player); return Math.abs(hc.x - pc.x) + Math.abs(hc.y - pc.y); }));
+function planAuto() {
+  const pc = cellOf(player), n = shards.length;
+  const nodes = [pc, ...shards.map((s) => ({ x: s.x, y: s.y })), exit];
+  const w = crystalWeights(nodes.slice(1, -1), hunters.map(cellOf), energy, true, LUMINA_CONFIG.ambangTegas);
+  const m = buildMatrix(nodes, GW, GH, autoCost, 'astar');
+  let order = [], note = 'menuju portal';
+  if (n > 0) {
+    order = pickOrder(m.D, w); note = 'urutan dari prioritas Fuzzy';
+  }
+  autoPath = []; let prev = 0;
+  for (const j of [...order.map((j) => j + 1), n + 1]) { const leg = m.legs[prev + '>' + j]; autoPath.push(...(autoPath.length ? leg.path.slice(1) : leg.path)); prev = j; }
+  autoI = 0; autoOrder = order.map((j) => ({ x: shards[j].x, y: shards[j].y }));
+  const ai = $('ai-info'); if (ai) ai.textContent = `🧭 Pemandu AI · ${n} kristal · biaya rute ${routeCost(m.D, order)} · ${note} · A* ${m.expanded} simpul / ${m.ms.toFixed(0)} ms`;
+}
+function autoChoose(e) {
+  if (!autoPath.length) planAuto();
+  let k = -1;
+  for (let i = autoI; i < autoPath.length; i++) if (autoPath[i].x === e.x && autoPath[i].y === e.y) { k = i; break; }
+  if (k < 0) { planAuto(); k = 0; }
+  const nx = autoPath[k + 1]; autoI = k;
+  return nx ? [nx.x - e.x, nx.y - e.y] : null;
+}
+function toggleAuto(v) {
+  auto = v === undefined ? !auto : v;
+  $('auto-btn').classList.toggle('on', auto); $('auto-btn').textContent = auto ? '🧭 Pemandu: ON' : '🧭 Pemandu AI';
+  if (auto) { autoPath = []; if (state === 'play' || state === 'intro') planAuto(); } else { $('ai-info').textContent = ''; player.want = [0, 0]; }
+}
+function setLabOpen(v) { labOpen = v; if (v && state === 'play') togglePause(); }
 
 /* -------------------------------- update -------------------------------- */
 function update(dt) {
   if (state === 'intro') { introT -= dt; if (introT <= 0) { state = 'play'; hideBanner(); } return; }
   if (state !== 'play') return;
   time += dt;
+  if (auto) { autoT -= dt; if (autoT <= 0) { autoT = .6; planAuto(); } }
 
   // sprint
-  const wantsRun = keys.sprint && !exhausted && (player.moving || player.want[0] || player.want[1]);
+  const wantsRun = (keys.sprint || (auto && hunterNear() <= 4)) && !exhausted && (player.moving || player.want[0] || player.want[1]);
   if (wantsRun && energy > 0) { energy -= 38 * dt; if (energy <= 0) { energy = 0; exhausted = true; } }
   else energy = Math.min(100, energy + 17 * dt);
   if (exhausted && energy > 25) exhausted = false;
@@ -212,7 +275,7 @@ function update(dt) {
       combo = (time - lastCollect < 2.4) ? Math.min(5, combo + 1) : 1; lastCollect = time;
       const pts = 10 * combo; score += pts; sfx.collect(combo);
       floaters.push({ x: s.x * CS + CS / 2, y: s.y * CS, text: `+${pts}`, life: 1, color: combo > 1 ? '#ffc83d' : '#7df3ff' });
-      burst(s.x, s.y, wallHue + 20, 12);
+      burst(s.x, s.y, wallHue + 20, 12); if (auto) planAuto();
       if (!shards.length) { exitOpen = true; sfx.open(); banner('PORTAL TERBUKA!', 'Cepat menuju cahaya ungu', 1.4); }
     }
   }
@@ -230,7 +293,7 @@ function update(dt) {
   // pemburu
   for (const h of hunters) {
     if (h.stun > 0) { h.stun -= dt; continue; }
-    moveEntity(h, dt, (3.1 + level * .14) * h.mult, hunterChoose);
+    moveEntity(h, dt, (GCFG.kecepatanPemburu + level * .14) * h.mult, hunterChoose);
     const hp = pos(h), d = Math.hypot(hp.x - pp.x, hp.y - pp.y);
     if (d < .62 && player.invuln <= 0) { onHit(); return; }
   }
@@ -368,6 +431,14 @@ function draw(t) {
       ctx.shadowBlur = 0;
     }
   }
+  // rute Pemandu AI
+  if (auto && autoPath.length && state !== 'menu') {
+    ctx.save(); ctx.strokeStyle = 'rgba(34,227,255,.6)'; ctx.lineWidth = 2.2; ctx.setLineDash([7, 6]); ctx.lineDashOffset = -t / 60;
+    ctx.beginPath(); autoPath.slice(autoI).forEach((c, i) => (i ? ctx.lineTo : ctx.moveTo).call(ctx, (c.x + .5) * CS, (c.y + .5) * CS)); ctx.stroke();
+    ctx.setLineDash([]); ctx.font = '800 12px Orbitron, sans-serif'; ctx.textAlign = 'center';
+    autoOrder.forEach((c, i) => { ctx.fillStyle = 'rgba(6,7,15,.85)'; ctx.beginPath(); ctx.arc((c.x + .5) * CS + 11, (c.y + .5) * CS - 12, 9, 0, 7); ctx.fill(); ctx.fillStyle = '#22e3ff'; ctx.fillText(i + 1, (c.x + .5) * CS + 11, (c.y + .5) * CS - 8); });
+    ctx.restore();
+  }
   // teks melayang
   for (let i = floaters.length - 1; i >= 0; i--) {
     const f = floaters[i]; f.y -= .7; f.life -= .017;
@@ -461,7 +532,7 @@ function setWant(d) {
   player.want = d;
   if (player.moving && d[0] === -player.dir[0] && d[1] === -player.dir[1]) { // putar balik di tengah jalan
     [player.x, player.tx] = [player.tx, player.x]; [player.y, player.ty] = [player.ty, player.y];
-    player.p = 1 - player.p; player.dir = d;
+    player.p = 1 - player.p; player.dir = d; player.f = 1 / terr[player.ty * GW + player.tx];
   }
 }
 function togglePause() {
@@ -470,14 +541,18 @@ function togglePause() {
 }
 const KEYDIR = { ArrowUp: [0, -1], ArrowRight: [1, 0], ArrowDown: [0, 1], ArrowLeft: [-1, 0], w: [0, -1], d: [1, 0], s: [0, 1], a: [-1, 0] };
 window.addEventListener('keydown', (e) => {
+  if (labOpen) return;
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-  if (k in KEYDIR) { e.preventDefault(); setWant(KEYDIR[k]); }
+  if (k in KEYDIR) { e.preventDefault(); if (auto) toggleAuto(false); setWant(KEYDIR[k]); }
+  else if (k === 'g') toggleAuto();
+  else if (k === 'l') { $('lab-btn').click(); }
   else if (k === ' ' || k === 'Shift') { e.preventDefault(); keys.sprint = true; }
   else if (k === 'Enter') { if (state === 'menu' || state === 'over') newGame(); }
   else if (k === 'p' || k === 'Escape') togglePause();
   else if (k === 'm') { muted = !muted; $('mute').textContent = muted ? '🔇' : '🔊'; }
 });
 window.addEventListener('keyup', (e) => {
+  if (labOpen) return;
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (k === ' ' || k === 'Shift') keys.sprint = false;
   // lepas tombol arah -> berhenti di petak berikutnya
@@ -508,6 +583,8 @@ function showMenu() {
       <li><span class="k">Spasi</span> / <span class="k">Shift</span> — lari (energi terbatas)</li>
       <li><span class="o"></span> Orb ungu — bekukan pemburu 5 detik, tabrak mereka untuk bonus!</li>
       <li>Kristal beruntun cepat = <b>combo</b> poin berlipat</li>
+      <li>Kabut ungu &amp; lumpur oranye memperlambat — pemburu pun begitu</li>
+      <li><span class="k">G</span> Pemandu AI otomatis · <span class="k">L</span> Lab AI (eksperimen)</li>
     </ul>
     <button class="cta" id="start">MULAI</button>
     <p class="tiny">atau tekan Enter · P = pause · M = suara</p>`);

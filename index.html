@@ -21,6 +21,8 @@
       <div class="chip"><span>Kristal</span><b id="h-shards">–</b></div>
       <div class="chip hearts"><span>Nyawa</span><b id="h-lives">♥♥♥</b></div>
       <div class="chip energy"><span>Energi lari</span><i><em id="h-energy"></em></i></div>
+      <button class="icon-btn txt" id="auto-btn" title="Pemandu AI (G)">🧭 Pemandu AI</button>
+      <button class="icon-btn txt" id="lab-btn" title="Lab AI (L)">🔬 Lab AI</button>
       <button class="icon-btn" id="mute" title="Suara (M)">🔊</button>
     </div>
   </div>
@@ -33,10 +35,14 @@
     <div class="overlay" id="overlay"></div>
   </div>
 
-  <div class="foot">Panah / WASD = gerak · Spasi / Shift = lari · P = pause · M = suara</div>
+  <div class="foot">Panah / WASD = gerak · Spasi / Shift = lari · G = pemandu AI · L = Lab AI · P = pause · M = suara</div>
+  <div class="foot" id="ai-info"></div>
 </div>
 
+<div id="lab" class="lab hidden"></div>
+<script src="js/config.js"></script>
 <script src="js/algorithms.js"></script>
 <script src="js/game.js"></script>
+<script src="js/lab.js"></script>
 </body>
 </html>

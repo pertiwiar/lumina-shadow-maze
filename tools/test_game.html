@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>LUMINA — Kabur dari Labirin Bayangan</title>
+<meta name="description" content="Game labirin gelap: kumpulkan kristal dan kabur dari pemburu bayangan yang cerdas.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1 class="logo"><span>LUMINA</span></h1>
+    <div class="hud">
+      <div class="chip"><span>Level</span><b id="h-level">1</b></div>
+      <div class="chip"><span>Skor</span><b id="h-score">0</b></div>
+      <div class="chip"><span>Rekor</span><b id="h-best">0</b></div>
+      <div class="chip"><span>Kristal</span><b id="h-shards">–</b></div>
+      <div class="chip hearts"><span>Nyawa</span><b id="h-lives">♥♥♥</b></div>
+      <div class="chip energy"><span>Energi lari</span><i><em id="h-energy"></em></i></div>
+      <button class="icon-btn txt" id="auto-btn" title="Pemandu AI (G)">🧭 Pemandu AI</button>
+      <button class="icon-btn txt" id="lab-btn" title="Lab AI (L)">🔬 Lab AI</button>
+      <button class="icon-btn" id="mute" title="Suara (M)">🔊</button>
+    </div>
+  </div>
+
+  <div class="stage">
+    <canvas id="game"></canvas>
+    <div class="combo" id="h-combo"></div>
+    <div id="banner"></div>
+    <button id="sprintBtn">⚡</button>
+    <div class="overlay" id="overlay"></div>
+  </div>
+
+  <div class="foot">Panah / WASD = gerak · Spasi / Shift = lari · G = pemandu AI · L = Lab AI · P = pause · M = suara</div>
+  <div class="foot" id="ai-info"></div>
+</div>
+
+<div id="lab" class="lab hidden"></div>
+<script src="../js/config.js"></script>
+<script src="../js/algorithms.js"></script>
+<script src="../js/game.js"></script>
+<script src="../js/lab.js"></script>
+<pre id="res">belum</pre><script>
+try{
+ const log=[]; newGame(); toggleAuto(true);
+ let lastShards=-1, steps=0, t=0;
+ for(;steps<60*240;steps++){ update(1/60); t+=1/60; if(state==='over')break; if(level>=2)break; }
+ const slow=[...terr].filter(v=>v>1).length;
+ document.getElementById('res').textContent=JSON.stringify({state,level,lives,score,shardsLeft:shards.length,totalShards,steps,secs:+t.toFixed(1),slowCells:slow,hunters:hunters.length,info:document.getElementById('ai-info').textContent,pathLen:autoPath.length});
+}catch(e){document.getElementById('res').textContent='ERROR '+e.stack;}
+</script></body>
+</html>
