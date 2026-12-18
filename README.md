@@ -7,7 +7,7 @@ Game labirin gelap bertema neon. Kamu adalah cahaya terakhir: kumpulkan semua kr
 ## 🎮 Main sekarang
 **👉 https://pertiwiar.github.io/lumina-shadow-maze/**
 
-Atau jalankan lokal: buka `index.html` di browser (tanpa install apa pun).
+Atau jalankan lokal: buka `index.html` di browser.
 
 ## Cara bermain
 | Kontrol | Fungsi |
