@@ -2,7 +2,7 @@
 
 Game labirin gelap bertema neon. Kamu adalah cahaya terakhir: kumpulkan semua kristal, lalu kabur lewat portal sebelum **pemburu bayangan** menangkapmu.
 
-> Dibuat oleh: **Pertiwi Susliani Arnoldus** ([@pertiwiar](https://github.com/pertiwiar)) — **1102230005** — **CE0701** — **Teknik Komputer**
+> Dibuat oleh: **Pertiwi Susliani Arnoldus**  — **1102230005** — **CE0701** — **Teknik Komputer**
 
 ## 🎮 Main sekarang
 **👉 https://pertiwiar.github.io/lumina-shadow-maze/**
