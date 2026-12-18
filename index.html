@@ -2,138 +2,41 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AI Arena — BFS · DFS · A* · Fuzzy Logic</title>
-<meta name="description" content="Game edukasi kecerdasan buatan: Snake AI dan Maze Lab dengan BFS, DFS, A* dan Fuzzy Logic.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>LUMINA — Kabur dari Labirin Bayangan</title>
+<meta name="description" content="Game labirin gelap: kumpulkan kristal dan kabur dari pemburu bayangan yang cerdas.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-
-<header>
-  <div>
-    <h1 class="logo"><span>AI ARENA</span></h1>
-    <div class="sub">BFS · DFS · A* · Fuzzy Logic — lihat algoritmanya berpikir secara langsung</div>
+<div class="wrap">
+  <div class="top">
+    <h1 class="logo"><span>LUMINA</span></h1>
+    <div class="hud">
+      <div class="chip"><span>Level</span><b id="h-level">1</b></div>
+      <div class="chip"><span>Skor</span><b id="h-score">0</b></div>
+      <div class="chip"><span>Rekor</span><b id="h-best">0</b></div>
+      <div class="chip"><span>Kristal</span><b id="h-shards">–</b></div>
+      <div class="chip hearts"><span>Nyawa</span><b id="h-lives">♥♥♥</b></div>
+      <div class="chip energy"><span>Energi lari</span><i><em id="h-energy"></em></i></div>
+      <button class="icon-btn" id="mute" title="Suara (M)">🔊</button>
+    </div>
   </div>
-  <nav class="tabs">
-    <button class="tab active" data-view="snake">🐍 SNAKE AI</button>
-    <button class="tab" data-view="maze">🧭 MAZE LAB</button>
-  </nav>
-</header>
 
-<main>
-  <!-- ============================ SNAKE ============================ -->
-  <section class="view active" id="view-snake">
-    <div class="stage">
-      <canvas id="sn-canvas"></canvas>
-      <div class="hint">Mode Manual: <kbd>←↑↓→</kbd> / <kbd>WASD</kbd> (atau swipe) · <kbd>Spasi</kbd> pause / main lagi. Garis putus-putus = rencana jalur AI, kotak redup = sel yang dieksplorasi.</div>
-    </div>
+  <div class="stage">
+    <canvas id="game"></canvas>
+    <div class="combo" id="h-combo"></div>
+    <div id="banner"></div>
+    <button id="sprintBtn">⚡</button>
+    <div class="overlay" id="overlay"></div>
+  </div>
 
-    <aside>
-      <div class="card">
-        <h3>Pilih Otak Ular</h3>
-        <div class="algos" id="sn-modes">
-          <button class="abtn" data-mode="manual">Manual</button>
-          <button class="abtn" data-mode="bfs">BFS</button>
-          <button class="abtn" data-mode="dfs">DFS</button>
-          <button class="abtn active" data-mode="astar">A*</button>
-          <button class="abtn" data-mode="fuzzy">Fuzzy</button>
-        </div>
-        <div class="ctl"><span>Kecepatan</span><input type="range" id="sn-speed" min="3" max="60" value="14"></div>
-        <div class="ctl"><label><input type="checkbox" id="sn-explore" checked> Tampilkan eksplorasi</label>
-                         <label><input type="checkbox" id="sn-auto" checked> Auto-restart</label></div>
-        <div class="row" style="margin-top:12px">
-          <button class="btn" id="sn-pause">Pause</button>
-          <button class="btn" id="sn-reset">Reset</button>
-        </div>
-      </div>
-
-      <div class="card">
-        <h3>Live Stats</h3>
-        <div class="stats">
-          <div class="stat"><b id="sn-score">0</b><span>Skor</span></div>
-          <div class="stat"><b id="sn-len">3</b><span>Panjang</span></div>
-          <div class="stat"><b id="sn-nodes">–</b><span>Node dieksplor</span></div>
-          <div class="stat"><b id="sn-path">–</b><span>Langkah jalur</span></div>
-        </div>
-        <div class="status" id="sn-status"></div>
-      </div>
-
-      <div class="card" id="sn-fuzzy-card" style="display:none">
-        <h3>Otak Fuzzy (Sugeno)</h3>
-        <div id="sn-fuzzy-moves"></div>
-        <div class="muted" style="margin:10px 0 4px">Aturan paling aktif untuk langkah terpilih:</div>
-        <div id="sn-fuzzy-rules"></div>
-      </div>
-
-      <div class="card">
-        <h3>Papan Skor Algoritma</h3>
-        <table>
-          <thead><tr><th>Otak</th><th>Main</th><th>Best</th><th>Rata²</th></tr></thead>
-          <tbody id="sn-board"></tbody>
-        </table>
-        <div class="row" style="margin-top:12px">
-          <button class="btn primary" id="sn-bench">⚡ Benchmark</button>
-          <button class="btn" id="sn-clear">Hapus data</button>
-        </div>
-        <div class="muted" style="margin-top:8px">Benchmark menjalankan 8 game per algoritma tanpa animasi, lalu membandingkannya.</div>
-      </div>
-    </aside>
-  </section>
-
-  <!-- ============================ MAZE ============================= -->
-  <section class="view" id="view-maze">
-    <div class="stage">
-      <canvas id="mz-canvas"></canvas>
-      <div class="hint">Klik / seret untuk menggambar atau menghapus dinding. Seret titik <b style="color:#b6ff3b">S</b> dan <b style="color:#ff3d9a">G</b> untuk memindahkannya. Labirin dibuat dengan DFS (recursive backtracker).</div>
-    </div>
-
-    <aside>
-      <div class="card">
-        <h3>Algoritma Pencarian</h3>
-        <div class="algos" id="mz-algos">
-          <button class="abtn active" data-algo="bfs">BFS</button>
-          <button class="abtn" data-algo="dfs">DFS</button>
-          <button class="abtn" data-algo="astar">A*</button>
-        </div>
-        <div class="ctl"><span>Kecepatan</span><input type="range" id="mz-speed" min="1" max="40" value="6"></div>
-        <div class="ctl"><label><input type="checkbox" id="mz-loops" checked> Labirin berloop (multi-jalur)</label></div>
-        <div class="row" style="margin-top:12px">
-          <button class="btn primary" id="mz-run">▶ Jalankan</button>
-          <button class="btn" id="mz-gen">Labirin baru</button>
-          <button class="btn" id="mz-clear">Kosongkan</button>
-        </div>
-      </div>
-
-      <div class="card">
-        <h3>Hasil Run</h3>
-        <div class="stats">
-          <div class="stat"><b id="mz-nodes">–</b><span>Node dieksplor</span></div>
-          <div class="stat"><b id="mz-path">–</b><span>Panjang jalur</span></div>
-          <div class="stat" style="grid-column:span 2"><b id="mz-time">–</b><span>Waktu komputasi</span></div>
-        </div>
-      </div>
-
-      <div class="card">
-        <h3>Perbandingan</h3>
-        <table>
-          <thead><tr><th>Algo</th><th>Node</th><th>Jalur</th><th>ms</th></tr></thead>
-          <tbody id="mz-table"></tbody>
-        </table>
-        <div class="row" style="margin-top:12px"><button class="btn" id="mz-compare">Bandingkan ulang</button></div>
-        <div class="muted" style="margin-top:8px">Hijau = terbaik. BFS menjamin jalur terpendek, A* menjamin hal yang sama dengan node lebih sedikit, DFS cepat tapi jalurnya bisa panjang berliku.</div>
-      </div>
-    </aside>
-  </section>
-</main>
-
-<footer>AI Arena · Praktikum Kecerdasan Buatan</footer>
+  <div class="foot">Panah / WASD = gerak · Spasi / Shift = lari · P = pause · M = suara</div>
+</div>
 
 <script src="js/algorithms.js"></script>
-<script src="js/snake.js"></script>
-<script src="js/maze.js"></script>
-<script src="js/main.js"></script>
+<script src="js/game.js"></script>
 </body>
 </html>

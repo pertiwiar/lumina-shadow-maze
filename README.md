@@ -1,67 +1,48 @@
-# 🐍🧭 AI Arena — BFS · DFS · A* · Fuzzy Logic
+# ✨ LUMINA — Kabur dari Labirin Bayangan
 
-Game edukasi untuk praktikum **Kecerdasan Buatan**. Dua mode, satu tujuan: *melihat* algoritma AI berpikir secara langsung.
+Game labirin gelap bertema neon. Kamu adalah cahaya terakhir: kumpulkan semua kristal, lalu kabur lewat portal sebelum **pemburu bayangan** menangkapmu.
 
 > Dibuat oleh: **Pertiwi Susliani Arnoldus** ([@pertiwiar](https://github.com/pertiwiar)) — **[NIM]** — **[Kelas / Prodi]**
 
 ## 🎮 Main sekarang
 **👉 https://pertiwiar.github.io/ai-arena-snake-maze/**
 
-## Cara menjalankan
-Tidak perlu install apa pun (HTML + CSS + JavaScript murni).
+Atau jalankan lokal: buka `index.html` di browser (tanpa install apa pun).
 
-```bash
-# cukup buka index.html di browser, atau:
-python3 -m http.server 8000   # lalu buka http://localhost:8000
-```
+## Cara bermain
+| Kontrol | Fungsi |
+|---------|--------|
+| `←↑↓→` / `WASD` / swipe | Bergerak |
+| `Spasi` / `Shift` (tombol ⚡ di HP) | Lari (energi terbatas) |
+| `P` / `Esc` | Pause |
+| `M` | Suara on/off |
 
-**Deploy ke GitHub Pages:** Settings → Pages → Branch `main` / folder `root` → Save.
+- 💎 Kumpulkan semua kristal untuk membuka portal ungu. Kristal beruntun cepat = **combo** (poin berlipat, sampai ×5).
+- 🔮 Orb ungu membekukan semua pemburu selama 5 detik — tabrak pemburu yang beku untuk **+100**.
+- ❤️ Ada 3 nyawa. Tiap level labirinnya baru, makin banyak pemburu & kristal.
+- 🔦 Pandanganmu terbatas lampu senter; kristal dan mata pemburu terlihat samar dari jauh.
+- 🏆 Rekor tersimpan di browser (`localStorage`).
 
-## Mode permainan
+## Kecerdasan Buatan di balik layar
+Semua AI berjalan **tanpa tulisan di dalam game**, tapi inilah yang bekerja:
 
-### 🐍 Snake AI
-Ular bisa dikendalikan manual atau oleh salah satu "otak" AI:
+| Materi | Dipakai untuk | Lokasi kode |
+|--------|---------------|-------------|
+| **A\* (A-Star)** | Pemburu mencari jalur tercepat ke pemain (heuristik jarak Manhattan). Tipe *chaser* mengejar langsung, tipe *ambusher* mencegat beberapa petak di depan arah gerakmu | `search()` di `js/algorithms.js`, `hunterChoose()` di `js/game.js` |
+| **Fuzzy Logic** (Sugeno) | Mengatur kecepatan pemburu dari 2 input: jarak ke pemain (dekat / sedang / jauh) dan sisa kristal (sedikit / banyak). Makin jauh → pemburu menyusul; makin sedikit kristal tersisa → pemburu makin ganas | `hunterSpeed()` di `js/game.js`, `trap()` di `js/algorithms.js` |
+| **DFS** | Membuat labirin acak (recursive backtracker), lalu beberapa dinding dibuka agar ada jalur memutar | `genMaze()` di `js/game.js` |
+| **BFS** | Menghitung jarak dari titik awal untuk menaruh portal di tempat terjauh, kristal, dan pemburu | `distMap()` di `js/game.js` |
 
-| Otak | Cara kerja di game | Karakter |
-|------|--------------------|----------|
-| **BFS** | Mencari jalur terpendek ke makanan dengan antrian (FIFO) | Optimal, tapi mengeksplor banyak node |
-| **DFS** | Menyelam sedalam mungkin dengan stack (LIFO) | Jalur berliku & panjang, ular mudah terjebak |
-| **A\*** | `f(n) = g(n) + h(n)`, heuristik jarak Manhattan | Jalur sama pendeknya dengan BFS, node jauh lebih sedikit |
-| **Fuzzy Logic** | Menilai tiap arah (atas/kanan/bawah/kiri) dengan inferensi **Sugeno** | Tanpa pencarian jalur; berdasarkan aturan IF–THEN |
-
-Jika tidak ada jalur ke makanan, ular masuk *mode bertahan* (mengikuti ekor / mencari ruang terluas).
-
-**Fuzzy Logic** memakai 4 input & 11 aturan:
-- `Ruang` (sempit / sedang / luas) — hasil flood fill ÷ panjang ular
-- `Jarak makanan` (dekat / sedang / jauh)
-- `Depan` (rapat / bebas) — jumlah sel kosong lurus ke depan
-- `Arah` (mendekati / menjauhi makanan)
-
-Contoh aturan: *IF ruang LUAS AND makanan DEKAT THEN skor = 100*, *IF ruang SEMPIT THEN skor = 0*.
-Fungsi keanggotaan berbentuk trapesium/segitiga, defuzzifikasi dengan rata-rata terbobot. Aturan yang aktif ditampilkan live di panel samping.
-
-Fitur lain: papan skor tiap algoritma (tersimpan di `localStorage`), tombol **⚡ Benchmark** (8 game per algoritma tanpa animasi), kecepatan yang bisa diatur, visualisasi sel yang dieksplorasi.
-
-### 🧭 Maze Lab
-- Labirin dibuat dengan **DFS (recursive backtracker)**.
-- Jalankan **BFS / DFS / A\*** dan lihat urutan ekspansi node secara animasi.
-- Gambar dinding sendiri, seret titik **S** (start) dan **G** (goal).
-- Tabel perbandingan: jumlah node dieksplor, panjang jalur, waktu komputasi.
+Aturan fuzzy:
+- `IF jarak DEKAT THEN kecepatan 0.82` · `IF jarak SEDANG THEN 0.70` · `IF jarak JAUH THEN 0.96`
+- `IF kristal tersisa SEDIKIT THEN 1.00` · `IF kristal tersisa BANYAK THEN 0.72`
+- Defuzzifikasi: rata-rata terbobot (metode Sugeno).
 
 ## Struktur proyek
 ```
-ai-arena/
 ├── index.html
 ├── css/style.css
 └── js/
-    ├── algorithms.js   # BFS, DFS, A*, flood fill, fuzzy (tanpa DOM)
-    ├── snake.js        # logika game Snake, otak AI, render
-    ├── maze.js         # generator labirin + visualisasi
-    └── main.js         # tab & game loop
+    ├── algorithms.js   # A*, BFS, DFS, flood fill, fungsi keanggotaan fuzzy (tanpa DOM)
+    └── game.js         # game LUMINA: labirin, pemain, pemburu, render, suara
 ```
-
-## Konsep yang didemonstrasikan
-- **Uninformed search**: BFS (kelengkapan & optimalitas), DFS (hemat memori, tidak optimal)
-- **Informed search**: A\* dengan heuristik admissible
-- **Fuzzy logic**: fuzzifikasi → evaluasi aturan → defuzzifikasi
-- Perbandingan kompleksitas secara empiris (node dieksplor vs panjang jalur)
