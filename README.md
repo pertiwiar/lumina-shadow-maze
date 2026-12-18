@@ -5,7 +5,7 @@ Game labirin gelap bertema neon. Kamu adalah cahaya terakhir: kumpulkan semua kr
 > Dibuat oleh: **Pertiwi Susliani Arnoldus**  — **1102230005** — **CE0701** — **Teknik Komputer**
 
 ## 🎮 Main sekarang
-**👉 https://pertiwiar.github.io/lumina-shadow-maze/**
+**https://pertiwiar.github.io/lumina-shadow-maze/**
 
 Atau jalankan lokal: buka `index.html` di browser.
 
