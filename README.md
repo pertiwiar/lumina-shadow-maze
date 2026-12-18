@@ -5,7 +5,7 @@ Game labirin gelap bertema neon. Kamu adalah cahaya terakhir: kumpulkan semua kr
 > Dibuat oleh: **Pertiwi Susliani Arnoldus** ([@pertiwiar](https://github.com/pertiwiar)) — **1102230005** — **CE0701** — **Teknik Komputer**
 
 ## 🎮 Main sekarang
-**👉 https://pertiwiar.github.io/ai-arena-snake-maze/**
+**👉 https://pertiwiar.github.io/lumina-shadow-maze/**
 
 Atau jalankan lokal: buka `index.html` di browser (tanpa install apa pun).
 
